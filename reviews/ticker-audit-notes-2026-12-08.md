@@ -125,6 +125,27 @@ It could also have **more than one write row**, so it can save more than one not
   - **Pass mark:** decide before running.
   - **Proves it wrong:** recall with an empty bank after sleep is no better than before sleep.
 
+### 1i. Several answer slots, one per category (from the voice call)
+- **Idea (Ben):** have more than one answer slot (A), each for a different **category**. For example, A_word picks the next word and A_action picks an action.
+  - Each slot scores against its own table (the word table, or an action list).
+  - Each slot can choose "nothing".
+- **Make it elastic:** set a maximum number of A slots. Unused slots say "nothing", so the model uses as many as it needs.
+- **Why one slot per category, not several word slots (suggested):** all A rows are decided in the same pass, so a second word slot can't see the first one's final word. It only sees a still-undecided row, which can give mixes like "New" + "Angeles". Slots for different categories depend on each other much less.
+- **Small risk:** the word and the action disagree ("I'll open it" while choosing a different action). Check it once a version runs; this is not expected to be a real problem.
+- **Open question:** should A sit after the q rows? (to-do 7)
+
+### 1j. Long runs: staying coherent, and learning which tick went wrong (from the voice call)
+- **Risk (untested):** training covers only short runs of ticks, so after thousands of ticks the state may drift into patterns the model has never seen and become incoherent.
+  - **Test:** check coherence and fact recall at 1k and 10k ticks.
+  - **Proves the design unstable:** quality falls off with run length.
+- **Training over long runs (suggested):** carry the state forward between training chunks, but trace errors back only a short way (truncated backprop). Tracing errors back through thousands of ticks costs too much memory, and the learning signal fades or blows up.
+- **The blame problem:** a mistake can show up at tick 500 even though the real cause was at tick 10 (the name was never saved). Fixing only tick 500 doesn't teach the model what to save.
+- **Cheap fixes (suggested):**
+  1. **Planted-fact training tasks.** The task marks which tick holds the important fact, so that tick can be trained directly to save it. This only works where the facts are planted.
+  2. **Ben's idea: automatic tagging plus sleep.** While awake, the model tags ticks automatically, for example surprising ticks or ticks that wrote a high-importance bank note. During **sleep** it replays and trains on the tagged ticks, with no long trace-back needed.
+     - **Risk:** anything the model failed to tag is never fixed.
+     - **Test:** compare recall after sleep with tagged replay vs random replay. (Note: in exp 42, surprise-ranked replay was slightly worse than plain replay, so test tagging rules other than surprise.)
+
 ## 2. Other design questions raised so far
 
 - **The answer row comes before the state update** (suggested). Row 17 (ANS) sits before the output rows h18–h26, so this tick's answer can't use the memory being written this tick, only last tick's. Worth testing an order with the answer after the state rows.
