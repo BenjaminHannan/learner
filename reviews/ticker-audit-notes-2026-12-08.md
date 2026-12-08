@@ -61,7 +61,8 @@ Decisions needed:
 ### 1e. The output is one token per tick
 - **Shown:** the answer is a single set of logits from row 17. That is one text token per tick.
 - **Suggested:** output speed is tied to the tick rate. At 2 ticks per second, the model says at most 2 tokens per second. Omni can also produce speech, but this design has no audio output path.
-- **Untested:** whether one token per tick is enough for the intended use.
+- **Decided (Ben, 2026-12-08):** one token (one word) per tick is fine for now. No speech output path is needed yet.
+- **Consequence:** speaking speed equals tick rate, so timing a tick (to-do 3) matters even more.
 
 ## 2. Other design questions raised so far
 
@@ -82,7 +83,7 @@ Decisions needed:
 6. **Tokens-per-tick test.** Compare 8, 16 and 32 tokens per tick (see 1b).
 7. **Answer-order test.** Compare the answer row before and after the state rows.
 8. **Bank transfer test.** Train with 4 slots, test with 16. Compare with training at 16.
-9. **Output path.** Decide whether one text token per tick is enough or whether a speech output is needed.
+9. ~~**Output path.**~~ Decided: one text token per tick is enough for now (see 1e).
 10. **Training data for senses.** What audio and video tasks will teach the state and bank to keep the right things?
 
 For each test, fix the pass mark and the result that would prove the idea wrong before running it.
