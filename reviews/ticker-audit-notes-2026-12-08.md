@@ -113,6 +113,18 @@ It could also have **more than one write row**, so it can save more than one not
    - **Proves it wrong:** no accuracy gain, or the model learns to never use "nothing".
 2. Write rows: compare 1 vs 2 vs 4, judged by recall of facts that arrive several per tick.
 
+### 1h. Sleep is missing from the tick diagram
+- **Shown:** the diagram has no weight changes while the model is awake. The backbone uses "same weights as plain LM mode". The only things that change between ticks are the state and the bank.
+- **Ben's intent:** the model should change through **sleep**, meaning offline weight updates between awake periods. This repo has done earlier sleep work: exp 42 found old skills stayed within 0.02 with old-skill replay plus a gate (see `design/v3/30-modes/41-shared-subspace-sleep-review-fable.md`).
+- **Decisions needed:**
+  1. **What sleep trains.** Only the interface, or the backbone too (for example a small low-rank update)?
+  2. **What it replays.** The awake tick log, the bank contents, or both? Old-skill replay must be kept.
+  3. **What happens to the bank after sleep.** Are consolidated notes cleared or lowered in importance, so the bank frees up?
+  4. **The safety gate.** Held-out checks come from the awake log, never from the test sets (rule from review 41).
+- **Untested:** whether sleep moves facts from the bank into the weights well enough that they are recalled with the bank empty.
+  - **Pass mark:** decide before running.
+  - **Proves it wrong:** recall with an empty bank after sleep is no better than before sleep.
+
 ## 2. Other design questions raised so far
 
 - **The answer row comes before the state update** (suggested). Row 17 (ANS) sits before the output rows h18–h26, so this tick's answer can't use the memory being written this tick, only last tick's. Worth testing an order with the answer after the state rows.
@@ -134,7 +146,8 @@ It could also have **more than one write row**, so it can save more than one not
 8. **Bank transfer test.** Train with 4 slots, test with 16. Compare with training at 16.
 9. ~~**Output path.**~~ Decided: one text token per tick is enough for now (see 1e).
 10. **Say / act / stay quiet** (see 1g). Add the "nothing" option and the action head, and test multiple write rows.
-11. **Training data for senses.** What audio and video tasks will teach the state and bank to keep the right things?
+11. **Add sleep to the tick design** (see 1h).
+12. **Training data for senses.** What audio and video tasks will teach the state and bank to keep the right things?
 
 For each test, fix the pass mark and the result that would prove the idea wrong before running it.
 
