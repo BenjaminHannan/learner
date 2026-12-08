@@ -84,6 +84,35 @@ Why only 2 bank reads? (suggested, not measured)
 - Each read is a blend of pages, not one exact page, so extra reads tend to copy each other unless training pushes them apart.
 - Reads are cheap: 1 row each. With 16+ slots at test time, more reads may well help. This is worth testing, not assuming.
 
+### 1g. Ben's idea: choosing what to do each tick (say a word, act, or stay quiet and keep thinking)
+**The idea (Ben, 2026-12-08):** each tick the model picks one of three things:
+1. say a word;
+2. take an action;
+3. say "nothing". "Nothing" means no output this tick: the model keeps updating its state and thinks for another tick.
+
+It could also have **more than one write row**, so it can save more than one note per tick.
+
+**What it would change (suggested):**
+- **A "nothing" choice.** Add one extra entry, a "stay quiet" token, to the answer scores from row 17. Picking it means the model outputs nothing this tick. The state and bank still update as normal, so the extra tick works as thinking time.
+- **Actions.** Add an action head: a small learned table that scores a fixed list of actions, read from a row just like the answer. Either "say a word" and "do an action" share one choice, or a separate first choice picks between word, action and nothing.
+- **Thinking ticks still take input.** In real time, audio and video keep arriving while the model thinks. A thinking tick should still read the new senses. If no new input arrives, it runs with empty sense rows.
+- **Multiple write rows.** W write rows means up to W bank writes per tick, at 1 extra row each. Two writes could pick the same lowest-importance slot, so apply them in order and recompute the lowest slot each time.
+
+**Known risks (suggested):**
+- **Never or always speaks.** Without a small cost for staying quiet, training may teach it to stay silent forever or to never pause. A per-tick cost or a limit on thinking ticks is needed.
+- **Labels.** Training data usually has a word for every step. It is not obvious what the correct answer is when "nothing" is right, so the training task needs to define it.
+
+**Related published work** (titles from memory; check before citing):
+- Graves 2016, *Adaptive Computation Time for RNNs* (arXiv 1603.08983): the model learns how many extra steps to think.
+- Banino et al. 2021, *PonderNet* (arXiv 2107.05407).
+- Goyal et al. 2023, *Think before you speak: training language models with pause tokens* (arXiv 2310.02226): extra "pause" tokens give the model thinking time before it answers.
+
+**Tests (untested):**
+1. On a task that needs multi-step reasoning, compare the same model with and without the "nothing" option.
+   - **Pass mark:** accuracy up by more than the seed spread on 3 seeds, at a stated average number of thinking ticks.
+   - **Proves it wrong:** no accuracy gain, or the model learns to never use "nothing".
+2. Write rows: compare 1 vs 2 vs 4, judged by recall of facts that arrive several per tick.
+
 ## 2. Other design questions raised so far
 
 - **The answer row comes before the state update** (suggested). Row 17 (ANS) sits before the output rows h18–h26, so this tick's answer can't use the memory being written this tick, only last tick's. Worth testing an order with the answer after the state rows.
@@ -104,7 +133,8 @@ Why only 2 bank reads? (suggested, not measured)
 7. **Answer-order test.** Compare the answer row before and after the state rows.
 8. **Bank transfer test.** Train with 4 slots, test with 16. Compare with training at 16.
 9. ~~**Output path.**~~ Decided: one text token per tick is enough for now (see 1e).
-10. **Training data for senses.** What audio and video tasks will teach the state and bank to keep the right things?
+10. **Say / act / stay quiet** (see 1g). Add the "nothing" option and the action head, and test multiple write rows.
+11. **Training data for senses.** What audio and video tasks will teach the state and bank to keep the right things?
 
 For each test, fix the pass mark and the result that would prove the idea wrong before running it.
 
