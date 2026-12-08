@@ -33,6 +33,36 @@ Labels: **shown** = stated in the diagram · **suggested** = reasoning, not meas
 - **Untested:** whether the ticking design works at all with audio or vision input.
 - **Open question:** Omni's exact audio and vision token rates were not found. The model's processor config on Hugging Face should have them.
 
+### 1d. Adding senses (requirement: the design must take audio and video)
+How encoders work in general. This is the usual approach, not yet checked against Omni's code:
+- An **image or video frame** is cut into small patches, and the vision encoder turns each patch into a row.
+- **Audio** is cut into short time slices, and each slice becomes a row.
+- A **connector** resizes those rows to H, so they sit in the line like word rows and attention treats them the same way.
+
+The natural plan (suggested):
+- Each tick takes the audio and frames that arrived since the last tick.
+- It encodes them into rows and adds them to the line of rows.
+
+The problem is size:
+- Even a fraction of a second of audio plus one frame could become dozens to hundreds of rows. Today's design takes 7 new tokens per tick.
+- Every extra row is processed again every tick, because there is no cache.
+
+Options to compare (all untested):
+1. **Bigger ticks.** Allow many more sense rows per tick. This is simple, but the cost grows with every row.
+2. **Compress first.** A few learned summary rows attend over the raw sense rows, and only those summary rows enter the backbone line. This is like the bank read, but for senses.
+3. **Separate rates.** Give audio and video their own row budgets and tick at a fixed real-time rate, for example N ticks per second.
+
+Decisions needed:
+- the tick rate in real time
+- the row budget per sense per tick
+- where the sense rows sit in the line (before the state rows or after them, which decides what the state rows can see)
+- whether raw sense rows can also be written to the bank
+
+### 1e. The output is one token per tick
+- **Shown:** the answer is a single set of logits from row 17. That is one text token per tick.
+- **Suggested:** output speed is tied to the tick rate. At 2 ticks per second, the model says at most 2 tokens per second. Omni can also produce speech, but this design has no audio output path.
+- **Untested:** whether one token per tick is enough for the intended use.
+
 ## 2. Other design questions raised so far
 
 - **The answer row comes before the state update** (suggested). Row 17 (ANS) sits before the output rows h18–h26, so this tick's answer can't use the memory being written this tick, only last tick's. Worth testing an order with the answer after the state rows.
@@ -43,7 +73,21 @@ Labels: **shown** = stated in the diagram · **suggested** = reasoning, not meas
 - **The stand-in's sliding window is 16** (shown). In the CPU proxy, the late rows can't see the first rows through the sliding layer. The real model's window of 256 covers all 27 rows, so the proxy behaves slightly differently from the real model.
 - **σ_emb is unclear.** The bank-read pooling divides by σ_emb. Check in the code what it is.
 
-## 3. Sources
+## 3. To-do list (in rough order)
+1. **Get `ticker.py`** and check every note above against it, especially σ_emb, the row order and the gate start values.
+2. **Find Omni's real sense token rates.** Look up rows per image or frame and per second of audio in the model's processor config on Hugging Face.
+3. **Set the real-time budget.** Measure how long one tick takes on the target hardware with 27 rows, then with 27 + K sense rows. This sets the tick rate, and with it the output speed.
+4. **Choose a sense design** from the options in 1d. Prototype the "compress first" option on the CPU proxy before scaling up.
+5. **Memory capacity test.** How much can the state plus the bank recall after N ticks, as N grows?
+6. **Tokens-per-tick test.** Compare 8, 16 and 32 tokens per tick (see 1b).
+7. **Answer-order test.** Compare the answer row before and after the state rows.
+8. **Bank transfer test.** Train with 4 slots, test with 16. Compare with training at 16.
+9. **Output path.** Decide whether one text token per tick is enough or whether a speech output is needed.
+10. **Training data for senses.** What audio and video tasks will teach the state and bank to keep the right things?
+
+For each test, fix the pass mark and the result that would prove the idea wrong before running it.
+
+## 4. Sources
 - [LFM3 Omni 2B (Hugging Face)](https://huggingface.co/LiquidAI/LFM3-Omni-2B)
 - [Introducing LFM3 (Liquid AI blog)](https://www.liquid.ai/blog/lfm3)
 - [LFM3 Omni 2B listing (gradually.ai)](https://www.gradually.ai/en/ai-models/lfm3-omni-2b/)
