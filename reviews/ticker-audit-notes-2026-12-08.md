@@ -64,6 +64,26 @@ Decisions needed:
 - **Decided (Ben, 2026-12-08):** one token (one word) per tick is fine for now. No speech output path is needed yet.
 - **Consequence:** speaking speed equals tick rate, so timing a tick (to-do 3) matters even more.
 
+### 1f. Size sweeps, to run once a working version exists (Ben's request)
+Ben wants to try many sizes, not just the defaults. Run **one dial at a time** and keep the others at their defaults.
+
+| Dial | Default | Try | What it costs |
+|---|---|---|---|
+| State rows K | 8 | 4, 8, 16, 32, 64 | 2 rows per step of K (K old-state rows in, K output rows) |
+| Bank reads M | 2 | 1, 2, 4, 8 | 1 row per read, plus one more 32-d query |
+| Tokens per tick L | 8 | 8, 16, 32 | 1 row per token |
+| Bank slots N | 4 train / 16 test | 4, 16, 64 | No extra rows, only bank-search cost |
+
+- **Rows per tick:** M + K + L + K + 1. Today that is 2 + 8 + 8 + 8 + 1 = 27. With K = 32 and M = 8 it would be 8 + 32 + 8 + 32 + 1 = 81, about 3× the cost per tick.
+- **What to record for each setting:** task accuracy, recall of a fact after 10 / 100 / 1000 ticks, and time per tick.
+- **Pass mark:** write it down before running. Suggested form: "a bigger setting wins only if it beats the default by more than the seed-to-seed spread on at least 3 seeds."
+- **What would prove "bigger is better" wrong:** accuracy flat or falling as K or M grows.
+
+Why only 2 bank reads? (suggested, not measured)
+- With only 4 bank slots in training, 2 reads can already cover half the bank. More reads would often blend the same pages again.
+- Each read is a blend of pages, not one exact page, so extra reads tend to copy each other unless training pushes them apart.
+- Reads are cheap: 1 row each. With 16+ slots at test time, more reads may well help. This is worth testing, not assuming.
+
 ## 2. Other design questions raised so far
 
 - **The answer row comes before the state update** (suggested). Row 17 (ANS) sits before the output rows h18–h26, so this tick's answer can't use the memory being written this tick, only last tick's. Worth testing an order with the answer after the state rows.
@@ -80,7 +100,7 @@ Decisions needed:
 3. **Set the real-time budget.** Measure how long one tick takes on the target hardware with 27 rows, then with 27 + K sense rows. This sets the tick rate, and with it the output speed.
 4. **Choose a sense design** from the options in 1d. Prototype the "compress first" option on the CPU proxy before scaling up.
 5. **Memory capacity test.** How much can the state plus the bank recall after N ticks, as N grows?
-6. **Tokens-per-tick test.** Compare 8, 16 and 32 tokens per tick (see 1b).
+6. **Size sweeps** (see 1f): state rows K, bank reads M, tokens per tick L and bank slots N, one at a time, once a working version exists.
 7. **Answer-order test.** Compare the answer row before and after the state rows.
 8. **Bank transfer test.** Train with 4 slots, test with 16. Compare with training at 16.
 9. ~~**Output path.**~~ Decided: one text token per tick is enough for now (see 1e).
