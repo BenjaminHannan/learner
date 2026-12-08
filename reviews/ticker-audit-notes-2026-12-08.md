@@ -169,6 +169,8 @@ It could also have **more than one write row**, so it can save more than one not
 10. **Say / act / stay quiet** (see 1g). Add the "nothing" option and the action head, and test multiple write rows.
 11. **Add sleep to the tick design** (see 1h).
 12. **Training data for senses.** What audio and video tasks will teach the state and bank to keep the right things?
+13. **Category answer slots** (see 1i). Add A_word and A_action, with an elastic maximum.
+14. **Long-run tests** (see 1j). Check coherence at 1k and 10k ticks, and compare tagged replay with random replay during sleep.
 
 For each test, fix the pass mark and the result that would prove the idea wrong before running it.
 
