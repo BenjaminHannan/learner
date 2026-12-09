@@ -1,0 +1,70 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>One Tick, Narrated</title><meta name="claude:search" content="An animated, narrated explainer of one tick of a recurrent design built on a pretrained language model. Press play and the device voice reads a script while a strip of 27 coloured rows animates scene by scene, with captions and subtitles. Like a short narrated explainer video."><style>
+#stage{position:relative;width:1280px;height:720px;transform-origin:0 0}.frame{margin:0 auto;overflow:hidden}
+#ui{max-width:1000px;margin:14px auto;padding:0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#ui button,#ui select{font:600 16px system-ui;color:#e9ecf4;background:#0d0f16;border:1.5px solid #333a4d;border-radius:999px;min-height:44px;padding:0 16px}
+#btn{background:#5b8cff!important;border-color:#5b8cff!important;color:#fff!important}
+#sub{flex-basis:100%;margin:6px 0;color:#c9cfdc;font:17px/1.5 system-ui}
+body{margin:0;background:#0d0f16;color:#e9ecf4;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+#t{position:absolute;top:44px;left:70px;right:70px;font:700 44px system-ui;opacity:0;transition:opacity .6s}
+#k{position:absolute;top:104px;left:70px;font:500 20px system-ui;color:#9aa1b4;opacity:0;transition:opacity .6s}
+#strip{position:absolute;top:220px;left:70px;right:70px;display:grid;grid-template-columns:repeat(27,1fr);gap:6px}
+.c{height:74px;border-radius:7px;border:2px solid var(--c);opacity:.18;transition:all .7s;display:flex;align-items:center;justify-content:center;font:600 14px system-ui;color:var(--c)}
+.c.on{opacity:1;background:color-mix(in srgb,var(--c) 28%,transparent);transform:translateY(-8px)}
+#lab{position:absolute;top:326px;left:70px;right:70px;display:grid;grid-template-columns:2fr 8fr 8fr 9fr;gap:6px;font:600 16px system-ui;color:#9aa1b4;text-align:center}
+#cap{position:absolute;left:70px;right:70px;top:400px;font:400 30px/1.45 system-ui;opacity:0;transition:opacity .6s}
+#cap b{color:#f2c14e}
+#bar{position:absolute;bottom:0;left:0;height:6px;background:#5b8cff;width:0}
+#eq{position:absolute;right:70px;bottom:40px;font:500 22px ui-monospace,monospace;color:#b98cff;opacity:0;transition:opacity .6s}
+</style></head><body>
+<div class="frame"><div id="stage">
+<div id="t"></div><div id="k"></div>
+<div id="strip"></div>
+<div id="lab"><div style="color:#3fd0b6">reads</div><div style="color:#5b8cff">old state</div><div style="color:#f2c14e">new tokens + ANS</div><div style="color:#b98cff">output rows + write</div></div>
+<div id="cap"></div><div id="eq"></div><div id="bar"></div>
+</div></div>
+<div id="ui"><button id="btn">▶ Play with voice</button><button id="prev">⟲ Back</button><button id="next">Skip ⟳</button><select id="spd" aria-label="Speed"><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select><p id="sub">Press play. Your device reads the script aloud and the animation follows it, scene by scene (17 scenes, about 4 minutes). On an iPhone, turn off silent mode.</p></div>
+<script>
+const col=i=>i<2?'#3fd0b6':i<10?'#5b8cff':i<18?'#f2c14e':'#b98cff';
+const nm=i=>i<2?'r'+(i+1):i<10?'s'+(i-1):i<17?'e'+(i-9):i==17?'A':i<26?'q'+(i-17):'w';
+strip.innerHTML=[...Array(27).keys()].map(i=>`<div class="c" style="--c:${col(i)}">${nm(i)}</div>`).join('');
+const R=(a,b)=>[...Array(b-a+1).keys()].map(x=>x+a), ALL=R(0,26);
+const S=[
+["One tick of the lab's design","A pretrained language model, run in a loop",ALL,"Each loop turn is a <b>tick</b>. Every tick: read 8 new tokens, think once, answer, update memory.",""],
+["The problem it solves","Normal chatbots reread everything",[],"A normal model rereads the whole conversation for every new word. It gets <b>slower the longer it runs</b>. This design keeps a <b>fixed-size memory</b> instead.",""],
+["Short-term memory: the state","8 rows × H numbers",R(2,9),"The <b>state</b> is 8 rows of numbers the model wrote to itself last tick. Like what's in your head right now.","s  [8 × H]"],
+["Long-term memory: the bank","4 slots in training, 16 in testing",R(0,1),"The <b>bank</b> is a notebook. Each page has a <b>key</b> (label), a <b>value</b> (content) and an <b>importance</b> score from 0 to 1.","key 32-d · value H-d · ι"],
+["Reading the bank","Two lookups before the model runs",R(0,1),"Make 2 questions from the state + new tokens. Score every page by how well its label matches (<b>dot product</b>). <b>Softmax</b> turns scores into shares. Blend the best pages into 2 rows.","w = softmax(q·k/√32 + log ι)"],
+["RMS, in one line","Root mean square",[],"Square every number, average, take the square root = the list's overall size. <b>rms( )</b> divides by it, so everything is a standard size. Like setting a standard volume.","rms(x) = x / √mean(x²)"],
+["This tick's senses","7 tokens + the answer spot",R(10,17),"8 new tokens are turned into vectors with the model's own <b>embedding table</b>. The last one, <b>ANS</b>, is where the answer will appear.","e [8 × H]"],
+["Line up all 27 rows","2 + 8 + 8 + 8 + 1 = 27",ALL,"Reads, old state, new tokens, 8 blank output rows and 1 blank write row go through the pretrained model in <b>one pass</b>.",""],
+["Who can see what","The causal mask: no peeking ahead",R(0,9),"Each row only sees rows to its <b>left</b>. So the old state rows see the reads, but <b>not</b> this tick's tokens…",""],
+["Who can see what","Order decides knowledge",R(0,17),"…the <b>ANS</b> row sees reads, state and tokens…",""],
+["Who can see what","Order decides knowledge",ALL,"…and the output and write rows see <b>everything</b>.",""],
+["Inside the backbone","Hybrid: conv + attention layers",ALL,"<b>Conv</b> layers mix each row with the 6 before it. <b>Attention</b> layers let a row pull from any earlier row. Real model: 24 layers, H = 2048.",""],
+["The answer","Row 17 → scores for every word",[17],"Row 17 is compared with every word in the vocabulary (<b>logits</b>). Highest score = the answer.","logits = h17 · Eᵀ"],
+["The new state","Rows 18–25, gently blended",R(18,25),"A <b>gate</b> (sigmoid, 0–1 per channel) decides how much new replaces old. It starts near 0.08: keep ~92% of the old memory at first.","s′ = g⊙rms(h)⊙gain + (1−g)⊙s"],
+["The bank write","Row 26, at most one note per tick",[26],"Make a key, a value and an importance score. Replace the <b>least important</b> page, only if the new note is worth more.","ι = σ(h·imp_w + imp_b)"],
+["Tiny new parts","≈240k params ≈ 0.014% of the model",R(18,26),"Only small learned pieces are added around the model. The pretrained model is reused unchanged.",""],
+["Then the next tick","Only the state and bank carry over",R(2,9).concat([0,1]),"Same cost on tick 1 or tick 1,000. Watch for: 27 rows of work per 8 tokens, and the answer can only use <b>last</b> tick's memory.","→ tick t+1"]];
+const N=["This is one tick of the lab's design. The idea: take a language model that's already trained, and run it in a loop. Each turn of the loop is called a tick. Every tick, it reads eight new tokens, thinks once, gives an answer, and updates its memory.", "Why bother? A normal chatbot rereads the whole conversation every time it writes a new word, so it gets slower the longer it runs. This design keeps a memory that never grows, so tick one thousand costs the same as tick one.", "First, short term memory. The state is eight rows of numbers that the model wrote to itself last tick. Think of it as what's in your head right now. These are the blue boxes, s one to s eight.", "Second, long term memory. The bank is like a notebook with a few pages: four during training, sixteen during testing. Each page has a key, which is its label, a value, which is its content, and an importance score from zero to one.", "Before the model runs, it reads the bank. It makes two questions from its state and the new tokens. It scores every page by how well the page's label matches, using a dot product, which multiplies two lists number by number and adds them up. Softmax turns those scores into shares that add up to one. Then it blends the best pages into two read rows, the teal boxes.", "A quick word on R M S, which shows up everywhere. R M S means root mean square. Square every number, average them, and take the square root. That's the overall size of the list. R M S norm divides by that size, so every vector ends up a standard size, like setting a song to a standard volume.", "Now this tick's senses. Seven new tokens, plus an answer spot called A N S. Each one is turned into a list of numbers using the model's own embedding table. These are the yellow boxes.", "Everything gets lined up in one row of twenty seven: two reads, eight old state rows, eight new tokens, eight blank output rows, and one blank write row. The pretrained model processes all twenty seven in a single pass.", "Here's the clever part. The model has a rule called the causal mask: each row can only see rows to its left. So the old state rows can see the reads, but not this tick's new tokens.", "The answer row comes after the reads, the state and the tokens, so it can see all of those.", "And the output rows and the write row come last, so they see everything. Where a row sits decides what it knows.", "Inside, the model is a hybrid. Convolution layers mix each row with the six rows just before it. Attention layers let a row pull information from any earlier row. The real model has twenty four layers and lists of two thousand forty eight numbers.", "The answer comes from row seventeen. It's compared with every word in the vocabulary to give each word a score, called a logit. The highest score is the answer.", "The new state comes from rows eighteen to twenty five. A gate, which is a dial between zero and one for each number, decides how much new content replaces the old. It starts near zero point zero eight, so at first the model keeps about ninety two percent of its old memory. That keeps training stable.", "Then the write row, row twenty six, makes one new notebook page: a key, a value, and an importance score. It replaces the least important page, but only if the new page is worth more.", "All the new learned parts are tiny: about two hundred forty thousand numbers, roughly zero point zero one percent of the model. The pretrained model itself is reused unchanged.", "Then the next tick begins. Only the state and the bank carry over. Two things to watch: it does twenty seven rows of work for every eight new tokens, and the answer can only use last tick's memory, not the memory it's writing right now. That's one tick."];
+const syn=window.speechSynthesis;let i=-1,run=0,voice=null,rate=1;
+const pick=()=>{if(!syn)return;const v=syn.getVoices().filter(v=>/^en/i.test(v.lang));voice=v.find(v=>/natural|premium|enhanced|samantha|google us/i.test(v.name))||v.find(v=>/en-US/i.test(v.lang))||v[0]||null};
+if(syn){pick();syn.onvoiceschanged=pick}
+function show(){const s=S[i];for(const e of [t,k,cap,eq])e.style.opacity=0;
+setTimeout(()=>{t.textContent=s[0];k.textContent=s[1];cap.innerHTML=s[3];eq.textContent=s[4];
+document.querySelectorAll('.c').forEach((c,j)=>c.classList.toggle('on',s[2].includes(j)));
+for(const e of [t,k,cap])e.style.opacity=1;if(s[4])eq.style.opacity=1},500);
+bar.style.width=((i+1)/S.length*100)+'%';sub.textContent=N[i];}
+let playing=false;
+function step(n){i=n;if(i>=S.length){playing=false;btn.textContent='▶ Watch again';i=-1;return}show();const me=++run;
+ if(!syn){setTimeout(()=>{if(me===run&&playing)step(i+1)},7500);return}
+ syn.cancel();const u=new SpeechSynthesisUtterance(N[i]);if(voice)u.voice=voice;u.rate=rate;
+ u.onend=()=>{if(me===run&&playing)setTimeout(()=>{if(me===run&&playing)step(i+1)},700)};syn.speak(u);}
+btn.onclick=()=>{if(playing){playing=false;run++;syn&&syn.cancel();btn.textContent='▶ Resume';return}
+ playing=true;btn.textContent='❚❚ Pause';step(i<0?0:i)};
+prev.onclick=()=>{if(i>0){playing=true;btn.textContent='❚❚ Pause';step(i-1)}};
+next.onclick=()=>{playing=true;btn.textContent='❚❚ Pause';step(Math.min(i+1,S.length-1))};
+spd.onchange=()=>{rate=parseFloat(spd.value)};
+const fit=()=>{const s=Math.min(innerWidth/1280,Math.max(200,innerHeight-170)/720);stage.style.transform='scale('+s+')';stage.parentElement.style.height=(720*s)+'px';stage.parentElement.style.width=(1280*s)+'px'};
+addEventListener('resize',fit);fit();
+</script></body></html>

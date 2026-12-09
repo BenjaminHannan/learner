@@ -1,0 +1,51 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;width:1280px;height:720px;background:#0d0f16;color:#e9ecf4;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+#t{position:absolute;top:44px;left:70px;right:70px;font:700 44px system-ui;opacity:0;transition:opacity .6s}
+#k{position:absolute;top:104px;left:70px;font:500 20px system-ui;color:#9aa1b4;opacity:0;transition:opacity .6s}
+#strip{position:absolute;top:220px;left:70px;right:70px;display:grid;grid-template-columns:repeat(27,1fr);gap:6px}
+.c{height:74px;border-radius:7px;border:2px solid var(--c);opacity:.18;transition:all .7s;display:flex;align-items:center;justify-content:center;font:600 14px system-ui;color:var(--c)}
+.c.on{opacity:1;background:color-mix(in srgb,var(--c) 28%,transparent);transform:translateY(-8px)}
+#lab{position:absolute;top:326px;left:70px;right:70px;display:grid;grid-template-columns:2fr 8fr 8fr 9fr;gap:6px;font:600 16px system-ui;color:#9aa1b4;text-align:center}
+#cap{position:absolute;left:70px;right:70px;top:400px;font:400 30px/1.45 system-ui;opacity:0;transition:opacity .6s}
+#cap b{color:#f2c14e}
+#bar{position:absolute;bottom:0;left:0;height:6px;background:#5b8cff;width:0}
+#eq{position:absolute;right:70px;bottom:40px;font:500 22px ui-monospace,monospace;color:#b98cff;opacity:0;transition:opacity .6s}
+</style></head><body>
+<div id="t"></div><div id="k"></div>
+<div id="strip"></div>
+<div id="lab"><div style="color:#3fd0b6">reads</div><div style="color:#5b8cff">old state</div><div style="color:#f2c14e">new tokens + ANS</div><div style="color:#b98cff">output rows + write</div></div>
+<div id="cap"></div><div id="eq"></div><div id="bar"></div>
+<script>
+const col=i=>i<2?'#3fd0b6':i<10?'#5b8cff':i<18?'#f2c14e':'#b98cff';
+const nm=i=>i<2?'r'+(i+1):i<10?'s'+(i-1):i<17?'e'+(i-9):i==17?'A':i<26?'q'+(i-17):'w';
+strip.innerHTML=[...Array(27).keys()].map(i=>`<div class="c" style="--c:${col(i)}">${nm(i)}</div>`).join('');
+const R=(a,b)=>[...Array(b-a+1).keys()].map(x=>x+a), ALL=R(0,26);
+const S=[
+["One tick of the lab's design","A pretrained language model, run in a loop",ALL,"Each loop turn is a <b>tick</b>. Every tick: read 8 new tokens, think once, answer, update memory.",""],
+["The problem it solves","Normal chatbots reread everything",[],"A normal model rereads the whole conversation for every new word. It gets <b>slower the longer it runs</b>. This design keeps a <b>fixed-size memory</b> instead.",""],
+["Short-term memory: the state","8 rows × H numbers",R(2,9),"The <b>state</b> is 8 rows of numbers the model wrote to itself last tick. Like what's in your head right now.","s  [8 × H]"],
+["Long-term memory: the bank","4 slots in training, 16 in testing",R(0,1),"The <b>bank</b> is a notebook. Each page has a <b>key</b> (label), a <b>value</b> (content) and an <b>importance</b> score from 0 to 1.","key 32-d · value H-d · ι"],
+["Reading the bank","Two lookups before the model runs",R(0,1),"Make 2 questions from the state + new tokens. Score every page by how well its label matches (<b>dot product</b>). <b>Softmax</b> turns scores into shares. Blend the best pages into 2 rows.","w = softmax(q·k/√32 + log ι)"],
+["RMS, in one line","Root mean square",[],"Square every number, average, take the square root = the list's overall size. <b>rms( )</b> divides by it, so everything is a standard size. Like setting a standard volume.","rms(x) = x / √mean(x²)"],
+["This tick's senses","7 tokens + the answer spot",R(10,17),"8 new tokens are turned into vectors with the model's own <b>embedding table</b>. The last one, <b>ANS</b>, is where the answer will appear.","e [8 × H]"],
+["Line up all 27 rows","2 + 8 + 8 + 8 + 1 = 27",ALL,"Reads, old state, new tokens, 8 blank output rows and 1 blank write row go through the pretrained model in <b>one pass</b>.",""],
+["Who can see what","The causal mask: no peeking ahead",R(0,9),"Each row only sees rows to its <b>left</b>. So the old state rows see the reads, but <b>not</b> this tick's tokens…",""],
+["Who can see what","Order decides knowledge",R(0,17),"…the <b>ANS</b> row sees reads, state and tokens…",""],
+["Who can see what","Order decides knowledge",ALL,"…and the output and write rows see <b>everything</b>.",""],
+["Inside the backbone","Hybrid: conv + attention layers",ALL,"<b>Conv</b> layers mix each row with the 6 before it. <b>Attention</b> layers let a row pull from any earlier row. Real model: 24 layers, H = 2048.",""],
+["The answer","Row 17 → scores for every word",[17],"Row 17 is compared with every word in the vocabulary (<b>logits</b>). Highest score = the answer.","logits = h17 · Eᵀ"],
+["The new state","Rows 18–25, gently blended",R(18,25),"A <b>gate</b> (sigmoid, 0–1 per channel) decides how much new replaces old. It starts near 0.08: keep ~92% of the old memory at first.","s′ = g⊙rms(h)⊙gain + (1−g)⊙s"],
+["The bank write","Row 26, at most one note per tick",[26],"Make a key, a value and an importance score. Replace the <b>least important</b> page, only if the new note is worth more.","ι = σ(h·imp_w + imp_b)"],
+["Tiny new parts","≈240k params ≈ 0.014% of the model",R(18,26),"Only small learned pieces are added around the model. The pretrained model is reused unchanged.",""],
+["Then the next tick","Only the state and bank carry over",R(2,9).concat([0,1]),"Same cost on tick 1 or tick 1,000. Watch for: 27 rows of work per 8 tokens, and the answer can only use <b>last</b> tick's memory.","→ tick t+1"]];
+const D=7500;let i=0;
+function show(){const s=S[i];
+for(const e of [t,k,cap,eq])e.style.opacity=0;
+setTimeout(()=>{t.textContent=s[0];k.textContent=s[1];cap.innerHTML=s[2]===undefined?'':s[3];eq.textContent=s[4];
+document.querySelectorAll('.c').forEach((c,j)=>c.classList.toggle('on',s[2].includes(j)));
+for(const e of [t,k,cap])e.style.opacity=1;if(s[4])eq.style.opacity=1},600);}
+show();const t0=Date.now();
+setInterval(()=>{bar.style.width=Math.min(100,(Date.now()-t0)/(D*S.length)*100)+'%'},100);
+const iv=setInterval(()=>{i++;if(i>=S.length){clearInterval(iv);window.DONE=1;return}show()},D);
+window.TOTAL=D*S.length;
+</script></body></html>

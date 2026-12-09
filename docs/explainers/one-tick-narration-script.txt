@@ -1,0 +1,33 @@
+Scene 1. This is one tick of the lab's design. The idea: take a language model that's already trained, and run it in a loop. Each turn of the loop is called a tick. Every tick, it reads eight new tokens, thinks once, gives an answer, and updates its memory.
+
+Scene 2. Why bother? A normal chatbot rereads the whole conversation every time it writes a new word, so it gets slower the longer it runs. This design keeps a memory that never grows, so tick one thousand costs the same as tick one.
+
+Scene 3. First, short term memory. The state is eight rows of numbers that the model wrote to itself last tick. Think of it as what's in your head right now. These are the blue boxes, s one to s eight.
+
+Scene 4. Second, long term memory. The bank is like a notebook with a few pages: four during training, sixteen during testing. Each page has a key, which is its label, a value, which is its content, and an importance score from zero to one.
+
+Scene 5. Before the model runs, it reads the bank. It makes two questions from its state and the new tokens. It scores every page by how well the page's label matches, using a dot product, which multiplies two lists number by number and adds them up. Softmax turns those scores into shares that add up to one. Then it blends the best pages into two read rows, the teal boxes.
+
+Scene 6. A quick word on R M S, which shows up everywhere. R M S means root mean square. Square every number, average them, and take the square root. That's the overall size of the list. R M S norm divides by that size, so every vector ends up a standard size, like setting a song to a standard volume.
+
+Scene 7. Now this tick's senses. Seven new tokens, plus an answer spot called A N S. Each one is turned into a list of numbers using the model's own embedding table. These are the yellow boxes.
+
+Scene 8. Everything gets lined up in one row of twenty seven: two reads, eight old state rows, eight new tokens, eight blank output rows, and one blank write row. The pretrained model processes all twenty seven in a single pass.
+
+Scene 9. Here's the clever part. The model has a rule called the causal mask: each row can only see rows to its left. So the old state rows can see the reads, but not this tick's new tokens.
+
+Scene 10. The answer row comes after the reads, the state and the tokens, so it can see all of those.
+
+Scene 11. And the output rows and the write row come last, so they see everything. Where a row sits decides what it knows.
+
+Scene 12. Inside, the model is a hybrid. Convolution layers mix each row with the six rows just before it. Attention layers let a row pull information from any earlier row. The real model has twenty four layers and lists of two thousand forty eight numbers.
+
+Scene 13. The answer comes from row seventeen. It's compared with every word in the vocabulary to give each word a score, called a logit. The highest score is the answer.
+
+Scene 14. The new state comes from rows eighteen to twenty five. A gate, which is a dial between zero and one for each number, decides how much new content replaces the old. It starts near zero point zero eight, so at first the model keeps about ninety two percent of its old memory. That keeps training stable.
+
+Scene 15. Then the write row, row twenty six, makes one new notebook page: a key, a value, and an importance score. It replaces the least important page, but only if the new page is worth more.
+
+Scene 16. All the new learned parts are tiny: about two hundred forty thousand numbers, roughly zero point zero one percent of the model. The pretrained model itself is reused unchanged.
+
+Scene 17. Then the next tick begins. Only the state and the bank carry over. Two things to watch: it does twenty seven rows of work for every eight new tokens, and the answer can only use last tick's memory, not the memory it's writing right now. That's one tick.
